@@ -1,0 +1,118 @@
+name: Deploy Firebase Rules & Hosting (Keyless WIF)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "firebase/**"
+      - "apps/**"
+      - ".github/workflows/deploy-firebase.yml"
+  push:
+    branches: [main]
+    paths:
+      - "firebase/**"
+      - "apps/**"
+      - ".github/workflows/deploy-firebase.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+concurrency:
+  group: deploy-firebase-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Adjust to your active web client directory (e.g., apps/web or apps/mobile)
+  CLIENT_APP_DIR: apps/web
+
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  deploy-preview:
+    name: Deploy Firebase Hosting Preview Channel
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: [verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build web client if present
+        if: hashFiles(format('{0}/package.json', env.CLIENT_APP_DIR)) != ''
+        working-directory: ${{ env.CLIENT_APP_DIR }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Authenticate to Google Cloud via Workload Identity Federation
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+
+      - name: Deploy preview channel via Application Default Credentials
+        if: hashFiles('firebase/firebase.json') != ''
+        working-directory: firebase
+        run: |
+          npx --yes firebase-tools@latest hosting:channel:deploy \
+            "pr-${{ github.event.number }}" \
+            --project "${{ vars.GCP_PROJECT_ID }}" \
+            --expires 7d
+
+  deploy-live:
+    name: Deploy Rules, Indexes & Live Hosting
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build web client if present
+        if: hashFiles(format('{0}/package.json', env.CLIENT_APP_DIR)) != ''
+        working-directory: ${{ env.CLIENT_APP_DIR }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Authenticate to Google Cloud via Workload Identity Federation
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+
+      - name: Deploy Firestore/Storage rules, indexes & Hosting
+        if: hashFiles('firebase/firebase.json') != ''
+        working-directory: firebase
+        run: |
+          DEPLOY_TARGETS="firestore:rules,firestore:indexes"
+          if [ -f "storage.rules" ]; then
+            DEPLOY_TARGETS="${DEPLOY_TARGETS},storage"
+          fi
+          if grep -q '"hosting"' firebase.json; then
+            DEPLOY_TARGETS="${DEPLOY_TARGETS},hosting"
+          fi
+          npx --yes firebase-tools@latest deploy \
+            --only "${DEPLOY_TARGETS}" \
+            --project "${{ vars.GCP_PROJECT_ID }}" \
+            --non-interactive

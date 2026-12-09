@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SwarmRunBoard",
+  "description": "Ephemeral blackboard schema stored at .swarm/<run-id>/board.json tracking DAG tasks, directory ownership locks, subagent conversationIds, workspace modes, and gate verdicts.",
+  "type": "object",
+  "required": [
+    "runId",
+    "featureSlug",
+    "featureBranch",
+    "phase",
+    "contracts",
+    "directoryLocks",
+    "tasks",
+    "gates"
+  ],
+  "properties": {
+    "runId": {
+      "type": "string",
+      "description": "Unique run identifier (e.g., 20261104-habit-streaks)."
+    },
+    "featureSlug": {
+      "type": "string",
+      "description": "Lowercase hyphenated feature identifier matching docs/specs/<feature-slug>/."
+    },
+    "featureBranch": {
+      "type": "string",
+      "description": "Integration git branch owned by tech-lead-orchestrator (e.g., feat/habit-streaks)."
+    },
+    "phase": {
+      "type": "string",
+      "enum": [
+        "phase_1_spec",
+        "awaiting_gate_2",
+        "phase_2_build",
+        "phase_3_verify",
+        "fix_loop",
+        "awaiting_gate_3",
+        "completed"
+      ]
+    },
+    "fixIteration": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3,
+      "default": 0
+    },
+    "contracts": {
+      "type": "object",
+      "required": ["uxSpecPath", "contractSpecPath", "gate2Approved"],
+      "properties": {
+        "uxSpecPath": { "type": "string" },
+        "contractSpecPath": { "type": "string" },
+        "openApiPath": { "type": ["string", "null"] },
+        "sharedModelsPath": { "type": ["string", "null"] },
+        "gate2Approved": { "type": "boolean" },
+        "amendmentCount": { "type": "integer", "minimum": 0, "default": 0 }
+      },
+      "additionalProperties": false
+    },
+    "directoryLocks": {
+      "type": "object",
+      "description": "Maps workspace-relative directory prefixes to owning taskId when Workspace is 'inherit'.",
+      "additionalProperties": { "type": "string" }
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "taskId",
+          "agentType",
+          "role",
+          "modelTier",
+          "workspaceMode",
+          "ownedPaths",
+          "dependsOn",
+          "status"
+        ],
+        "properties": {
+          "taskId": { "type": "string" },
+          "agentType": {
+            "type": "string",
+            "enum": [
+              "tech-lead-orchestrator",
+              "product-ux-designer",
+              "system-architect",
+              "flutter-builder",
+              "react-builder",
+              "backend-builder",
+              "adk-agent-builder",
+              "firebase-rules-specialist",
+              "qa-test-engineer",
+              "security-auditor",
+              "a11y-ux-reviewer",
+              "code-reviewer",
+              "fast-scout"
+            ]
+          },
+          "role": { "type": "string" },
+          "conversationId": { "type": ["string", "null"] },
+          "modelTier": {
+            "type": "string",
+            "enum": ["pro", "inherit", "flash"]
+          },
+          "workspaceMode": {
+            "type": "string",
+            "enum": ["inherit", "share"]
+          },
+          "subBranch": {
+            "type": ["string", "null"],
+            "description": "Worktree branch name (e.g., swarm/habit-streaks/mobile-ui) when workspaceMode is 'share'."
+          },
+          "ownedPaths": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "dependsOn": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "running", "build_ready", "needs_fixes", "passed", "blocked"]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "gates": {
+      "type": "object",
+      "required": ["qa", "security", "a11y", "codeReview"],
+      "properties": {
+        "qa": { "type": "string", "enum": ["PENDING", "PASS", "FAIL"] },
+        "security": { "type": "string", "enum": ["PENDING", "PASS", "FAIL"] },
+        "a11y": { "type": "string", "enum": ["PENDING", "PASS", "FAIL", "N/A"] },
+        "codeReview": { "type": "string", "enum": ["PENDING", "PASS", "FAIL"] }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "examples": [
+    {
+      "runId": "20261104-habit-streaks",
+      "featureSlug": "habit-streaks",
+      "featureBranch": "feat/habit-streaks",
+      "phase": "phase_2_build",
+      "fixIteration": 0,
+      "contracts": {
+        "uxSpecPath": "docs/specs/habit-streaks/ux.md",
+        "contractSpecPath": "docs/specs/habit-streaks/contract.md",
+        "openApiPath": "docs/specs/habit-streaks/openapi.yaml",
+        "sharedModelsPath": null,
+        "gate2Approved": true,
+        "amendmentCount": 0
+      },
+      "directoryLocks": {
+        "apps/mobile/": "build-flutter-ui",
+        "services/api/": "build-fastapi-service",
+        "firebase/": "build-firestore-rules"
+      },
+      "tasks": [
+        {
+          "taskId": "build-flutter-ui",
+          "agentType": "flutter-builder",
+          "role": "Flutter Habit Streaks Builder",
+          "conversationId": "conv-flutter-001",
+          "modelTier": "inherit",
+          "workspaceMode": "inherit",
+          "subBranch": null,
+          "ownedPaths": ["apps/mobile/"],
+          "dependsOn": [],
+          "status": "running"
+        },
+        {
+          "taskId": "build-fastapi-service",
+          "agentType": "backend-builder",
+          "role": "FastAPI Streaks Endpoint Builder",
+          "conversationId": "conv-backend-002",
+          "modelTier": "inherit",
+          "workspaceMode": "inherit",
+          "subBranch": null,
+          "ownedPaths": ["services/api/"],
+          "dependsOn": [],
+          "status": "running"
+        },
+        {
+          "taskId": "build-firestore-rules",
+          "agentType": "firebase-rules-specialist",
+          "role": "Firestore Streaks Rules Author",
+          "conversationId": "conv-rules-003",
+          "modelTier": "pro",
+          "workspaceMode": "inherit",
+          "subBranch": null,
+          "ownedPaths": ["firebase/"],
+          "dependsOn": [],
+          "status": "running"
+        }
+      ],
+      "gates": {
+        "qa": "PENDING",
+        "security": "PENDING",
+        "a11y": "PENDING",
+        "codeReview": "PENDING"
+      }
+    }
+  ]
+}

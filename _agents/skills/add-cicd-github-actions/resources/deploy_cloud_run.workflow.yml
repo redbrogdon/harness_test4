@@ -1,0 +1,65 @@
+name: Deploy Cloud Run Service (Keyless WIF)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/**"
+      - "packages/**"
+      - ".github/workflows/deploy-cloud-run.yml"
+  workflow_dispatch:
+    inputs:
+      service_name:
+        description: "Cloud Run service name (defaults to api)"
+        required: false
+        default: "api"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-cloud-run-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SERVICE_NAME: ${{ inputs.service_name || 'api' }}
+  SERVICE_DIR: services/${{ inputs.service_name || 'api' }}
+
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy to Cloud Run
+    needs: [verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud via Workload Identity Federation
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Deploy service source to Cloud Run
+        id: deploy
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ env.SERVICE_NAME }}
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          region: ${{ vars.GCP_REGION || 'us-central1' }}
+          source: ${{ env.SERVICE_DIR }}
+
+      - name: Smoke-test deployed service health endpoint
+        run: |
+          echo "Deployed URL: ${{ steps.deploy.outputs.url }}"
+          curl --fail --silent --show-error --retry 3 --retry-delay 5 \
+            "${{ steps.deploy.outputs.url }}/healthz" || \
+          curl --fail --silent --show-error --retry 3 --retry-delay 5 \
+            "${{ steps.deploy.outputs.url }}/health"

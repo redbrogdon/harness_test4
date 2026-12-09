@@ -1,0 +1,72 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Reusable Security Helpers
+    // Authoring & modifications MUST be delegated to `firebase-rules-specialist`.
+    // =========================================================================
+
+    /// Returns true when the caller carries a verified Firebase Auth token.
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    /// Returns true when the authenticated user matches the target `userId`.
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /// Returns true when incoming `request.resource.data` contains all `required`
+    /// fields and ONLY fields listed in `allowed` (blocks unexpected field injection).
+    function hasValidKeys(allowed, required) {
+      return request.resource.data.keys().hasAll(required)
+        && request.resource.data.keys().hasOnly(allowed);
+    }
+
+    /// Returns true when `field` was not altered during an update operation.
+    function isImmutable(field) {
+      return !(field in resource.data)
+        || request.resource.data[field] == resource.data[field];
+    }
+
+    /// Returns true when `value` is a string within `[minLen, maxLen]` characters.
+    function isBoundedString(value, minLen, maxLen) {
+      return value is string
+        && value.size() >= minLen
+        && value.size() <= maxLen;
+    }
+
+    /// Enforces pagination bounds on `list` queries to prevent collection-scan abuse.
+    function hasBoundedLimit(maxLimit) {
+      return request.query.limit != null && request.query.limit <= maxLimit;
+    }
+
+    // =========================================================================
+    // Example Scoped User Profile Collection (Uncomment & adapt per contract.md)
+    // =========================================================================
+    // match /users/{userId} {
+    //   allow get: if isOwner(userId);
+    //   allow list: if false;
+    //   allow create: if isOwner(userId)
+    //     && hasValidKeys(['displayName', 'createdAt', 'updatedAt'], ['displayName', 'createdAt', 'updatedAt'])
+    //     && isBoundedString(request.resource.data.displayName, 1, 80)
+    //     && request.resource.data.createdAt == request.time
+    //     && request.resource.data.updatedAt == request.time;
+    //   allow update: if isOwner(userId)
+    //     && hasValidKeys(['displayName', 'createdAt', 'updatedAt'], ['displayName', 'createdAt', 'updatedAt'])
+    //     && isImmutable('createdAt')
+    //     && isBoundedString(request.resource.data.displayName, 1, 80)
+    //     && request.resource.data.updatedAt == request.time;
+    //   allow delete: if false;
+    // }
+
+    // =========================================================================
+    // Mandatory Root Default-Deny Catch-All
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

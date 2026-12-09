@@ -1,0 +1,172 @@
+name: Polyglot Strict CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: Verify Workspace (Strict Mode)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect active stack manifests
+        id: detect
+        run: |
+          has_flutter="false"
+          has_dart_workspace="false"
+          has_node="false"
+          has_firebase_tests="false"
+          has_playwright="false"
+          has_python="false"
+          has_go="false"
+
+          if [ -f "pubspec.yaml" ] && grep -Eq '^[[:space:]]*workspace[[:space:]]*:' pubspec.yaml; then
+            has_flutter="true"
+            has_dart_workspace="true"
+          fi
+          if compgen -G "apps/*/pubspec.yaml" > /dev/null || \
+             compgen -G "packages/*/pubspec.yaml" > /dev/null || \
+             compgen -G "services/*/pubspec.yaml" > /dev/null; then
+            has_flutter="true"
+          fi
+          if compgen -G "apps/*/package.json" > /dev/null || \
+             compgen -G "packages/*/package.json" > /dev/null || \
+             [ -f "firebase/package.json" ]; then
+            has_node="true"
+          fi
+          if [ -f "firebase/package.json" ]; then
+            has_firebase_tests="true"
+          fi
+          if compgen -G "apps/*/playwright.config.*" > /dev/null; then
+            has_playwright="true"
+          fi
+          if compgen -G "services/*/pyproject.toml" > /dev/null || \
+             compgen -G "agents/*/pyproject.toml" > /dev/null; then
+            has_python="true"
+          fi
+          if compgen -G "services/*/go.mod" > /dev/null; then
+            has_go="true"
+          fi
+
+          {
+            echo "flutter=${has_flutter}"
+            echo "dart_workspace=${has_dart_workspace}"
+            echo "node=${has_node}"
+            echo "firebase_tests=${has_firebase_tests}"
+            echo "playwright=${has_playwright}"
+            echo "python=${has_python}"
+            echo "go=${has_go}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv & sync Python projects
+        if: steps.detect.outputs.python == 'true'
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python environments
+        if: steps.detect.outputs.python == 'true'
+        run: |
+          for toml in services/*/pyproject.toml agents/*/pyproject.toml; do
+            [ -e "${toml}" ] || continue
+            dir="$(dirname "${toml}")"
+            echo "Syncing uv environment in ${dir}..."
+            (cd "${dir}" && uv sync --frozen --all-extras --dev || uv sync --all-extras --dev)
+          done
+
+      - name: Set up Node.js 22
+        if: steps.detect.outputs.node == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Node dependencies
+        if: steps.detect.outputs.node == 'true'
+        run: |
+          for pkg in apps/*/package.json packages/*/package.json firebase/package.json; do
+            [ -e "${pkg}" ] || continue
+            dir="$(dirname "${pkg}")"
+            echo "Installing npm packages in ${dir}..."
+            (cd "${dir}" && if [ -f package-lock.json ]; then npm ci; else npm install; fi)
+          done
+
+      - name: Set up Java 21 & Firebase CLI (Security Rules Emulator)
+        if: steps.detect.outputs.firebase_tests == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Firebase CLI for Emulator rules tests
+        if: steps.detect.outputs.firebase_tests == 'true'
+        run: npm install -g firebase-tools
+
+      - name: Install Playwright browsers (Chromium & WebKit)
+        if: steps.detect.outputs.playwright == 'true'
+        run: |
+          for cfg in apps/*/playwright.config.*; do
+            [ -e "${cfg}" ] || continue
+            dir="$(dirname "${cfg}")"
+            echo "Installing Playwright browsers in ${dir}..."
+            (cd "${dir}" && npx --no-install playwright install --with-deps chromium webkit)
+          done
+
+      - name: Set up Flutter & Dart SDK
+        if: steps.detect.outputs.flutter == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Resolve Dart & Flutter dependencies
+        if: steps.detect.outputs.flutter == 'true'
+        run: |
+          if [ "${{ steps.detect.outputs.dart_workspace }}" = "true" ]; then
+            flutter pub get
+          else
+            for pubspec in packages/*/pubspec.yaml services/*/pubspec.yaml apps/*/pubspec.yaml; do
+              [ -e "${pubspec}" ] || continue
+              dir="$(dirname "${pubspec}")"
+              if grep -Eq '^[[:space:]]*flutter[[:space:]]*:' "${pubspec}"; then
+                (cd "${dir}" && flutter pub get)
+              else
+                (cd "${dir}" && dart pub get)
+              fi
+            done
+          fi
+
+      - name: Set up Go & golangci-lint
+        if: steps.detect.outputs.go == 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Install golangci-lint
+        if: steps.detect.outputs.go == 'true'
+        uses: golangci/golangci-lint-action@v6
+        with:
+          only-new-issues: false
+          skip-run: true
+
+      - name: Run polyglot strict workspace verification
+        run: python3 _agents/skills/verify-codebase/scripts/verify_workspace.py --mode strict

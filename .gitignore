@@ -1,0 +1,70 @@
+# Swarm & Agent Transient State
+.swarm/
+scratch/
+
+# Secrets & Credentials (Never Commit)
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.secret.json
+*service-account*.json
+*credentials*.json
+apps/**/config/*.json
+!apps/**/config/*.example.json
+
+# OS & Editor Metadata
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+
+# Flutter & Dart
+.dart_tool/
+.packages
+build/
+coverage/
+**/doc/api/
+**/ios/Pods/
+**/macos/Pods/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+
+# Node, React & Next.js
+node_modules/
+.next/
+out/
+dist/
+.turbo/
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+
+# Python & ADK
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.uv/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+
+# Go
+bin/
+*.exe
+*.test
+*.out
+
+# Firebase & Emulators
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+pubsub-debug.log*
+storage-debug.log*
+.emulator-data/
+emulator-data/

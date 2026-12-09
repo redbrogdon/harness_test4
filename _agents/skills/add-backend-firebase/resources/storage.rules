@@ -1,0 +1,54 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // =========================================================================
+    // Reusable Storage Security Helpers
+    // Authoring & modifications MUST be delegated to `firebase-rules-specialist`.
+    // =========================================================================
+
+    /// Returns true when the caller carries a verified Firebase Auth token.
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    /// Returns true when the authenticated user owns the user-scoped bucket path.
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /// Enforces a maximum upload payload size in megabytes (mitigates storage DoS).
+    function isUnderMaxSizeMb(maxMb) {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= maxMb * 1024 * 1024;
+    }
+
+    /// Enforces an allowed MIME content-type regex (e.g., 'image/(jpeg|png|webp)').
+    function hasAllowedContentType(mimeRegex) {
+      return request.resource != null
+        && request.resource.contentType.matches(mimeRegex);
+    }
+
+    // =========================================================================
+    // Example Scoped User Avatar Path (Uncomment & adapt per contract.md)
+    // =========================================================================
+    // match /users/{userId}/avatars/{fileName} {
+    //   allow get: if isOwner(userId);
+    //   allow list: if false;
+    //   allow create, update: if isOwner(userId)
+    //     && fileName.size() <= 128
+    //     && isUnderMaxSizeMb(5)
+    //     && hasAllowedContentType('image/(jpeg|png|webp)');
+    //   allow delete: if isOwner(userId);
+    // }
+
+    // =========================================================================
+    // Mandatory Root Default-Deny Catch-All
+    // =========================================================================
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

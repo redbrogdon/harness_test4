@@ -1,0 +1,372 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": 1,
+  "description": "Portable project-wide and per-agent permission policy enforced by _agents/hooks.json and _agents/scripts/pre_tool_guard.py across every clone of this repository.",
+  "projectWide": {
+    "defaultCommandDecision": "ask",
+    "protectedFiles": {
+      "safeExceptionGlobs": [
+        "**/*.example",
+        "**/*.sample",
+        "**/*.template",
+        "**/*.example.json"
+      ],
+      "denyReadAndWriteGlobs": [
+        "**/.env",
+        "**/.env.*",
+        "**/*firebase-adminsdk*.json",
+        "**/*service-account*.json",
+        "**/credentials.json",
+        "**/*.pem",
+        "**/*.key",
+        "**/*.p12",
+        "**/id_rsa",
+        "**/id_ed25519"
+      ],
+      "forceAskWriteGlobs": [
+        "_agents/hooks.json",
+        "_agents/permissions.json",
+        "_agents/scripts/pre_tool_guard.py"
+      ]
+    },
+    "commands": {
+      "denyPatterns": [
+        {
+          "pattern": "\\b(?:curl|wget)\\b[^|\\n]*\\|\\s*(?:sudo\\s+)?(?:sh|bash|zsh|python3?)\\b",
+          "reason": "Piping remote network downloads directly into a shell or interpreter is blocked."
+        },
+        {
+          "pattern": "\\b(?:cat|head|tail|less|more|bat|sed|awk|grep|rg|wc|file|stat)\\b[^;&|\\n]*(?:^|[\\s/\"'])\\.env(?:\\.(?!example\\b|sample\\b|template\\b)[A-Za-z0-9._-]+)?(?:$|[\\s\"'])",
+          "reason": "Reading or inspecting raw .env secret files via shell commands is blocked (use .env.example for templates)."
+        },
+        {
+          "pattern": "\\b(?:cat|head|tail|less|more|bat|sed|awk|grep|rg|wc|file|stat)\\b[^;&|\\n]*(?:(?:firebase-adminsdk|service-account)[^\\s\"']*\\.json|credentials\\.json|[^\\s\"']*\\.(?:pem|key|p12)|id_(?:rsa|ed25519))\\b",
+          "reason": "Reading or inspecting GCP/Firebase service-account keys, credentials, or private keys via shell commands is blocked."
+        }
+      ],
+      "forceAskPatterns": [
+        {
+          "pattern": "\\bgit\\s+push\\b[^;&|\\n]*\\s(?:-f|--force|--force-with-lease|--delete)\\b",
+          "reason": "Force-pushing or deleting remote git refs requires explicit human approval (Gate 4)."
+        },
+        {
+          "pattern": "\\bgit\\s+push\\b(?!\\s+(?:(?:-u|--set-upstream)\\s+)?origin\\s+(?:feat|fix)/issue-[0-9]+-[A-Za-z0-9._-]+(?=$|\\s*(?:&&|\\|\\||;)))",
+          "reason": "Pushing commits to main or non-issue branches requires explicit human approval (Gate 4)."
+        },
+        {
+          "pattern": "\\bgh\\s+pr\\s+merge\\b",
+          "reason": "Merging a pull request requires explicit human approval (Gate 4)."
+        },
+        {
+          "pattern": "\\bfirebase\\s+(?:deploy|projects:delete|hosting:disable|database:remove|ext:install|ext:uninstall)\\b",
+          "reason": "Deploying or mutating live Firebase resources requires explicit human approval (Gate 4)."
+        },
+        {
+          "pattern": "\\bgcloud\\s+.*\\b(?:deploy|delete|iam|secrets|projects|builds\\s+submit)\\b",
+          "reason": "Deploying or mutating Google Cloud resources, IAM, or secrets requires explicit human approval (Gate 4)."
+        },
+        {
+          "pattern": "\\bagents-cli\\s+(?:deploy|publish)\\b",
+          "reason": "Deploying or publishing an ADK agent requires explicit human approval (Gate 4)."
+        },
+        {
+          "pattern": "\\bgit\\s+(?:reset\\s+--hard|clean\\s+-[a-zA-Z]*f|branch\\s+-D|checkout\\s+--\\s+\\.|restore\\s+\\.)\\b",
+          "reason": "Destructive git history or working-tree reset requires explicit human approval (Gate 4)."
+        },
+        {
+          "pattern": "(?:^|[;&|]\\s*)rm\\s+(?:-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r|--recursive\\s+--force|--force\\s+--recursive)\\b",
+          "reason": "Recursive forced deletion (rm -rf) requires explicit human approval (Gate 4)."
+        },
+        {
+          "pattern": "\\bflutter\\s+install\\b",
+          "reason": "flutter install uninstalls the existing Android app first and WIPES local app data (SharedPreferences/SQLite). Use 'flutter build apk --release' + 'adb -s <device-id> install -r build/app/outputs/flutter-apk/app-release.apk' to upgrade in-place without data loss."
+        }
+      ],
+      "askPatterns": [
+        {
+          "pattern": "^(?:flutter|dart)\\s+pub\\s+(?:get|add|remove|upgrade|downgrade|outdated|publish|global)\\b",
+          "reason": "Package resolution or network dependency changes require review."
+        },
+        {
+          "pattern": "^(?:npm|pnpm|yarn)\\s+(?:install|i|ci|add|remove|uninstall|update|upgrade|publish|dlx)\\b",
+          "reason": "Node package installation or registry changes require review."
+        },
+        {
+          "pattern": "^npx\\s+(?!--no-install\\b|(?:-y\\s+)?firebase-tools(?:@latest)?\\s+emulators:(?:exec|start|export)\\b)",
+          "reason": "Running npx without --no-install may download remote packages and requires review."
+        },
+        {
+          "pattern": "^(?:uv\\s+(?:sync|add|remove|lock|pip)|pip3?\\s+install)\\b",
+          "reason": "Python package installation or lockfile updates require review."
+        },
+        {
+          "pattern": "^go\\s+(?:get|install|mod\\s+tidy|mod\\s+download)\\b",
+          "reason": "Go module downloads or dependency changes require review."
+        },
+        {
+          "pattern": "^(?:curl|wget)\\b",
+          "reason": "Direct network requests (curl/wget) require review."
+        },
+        {
+          "pattern": "^gh\\s+(?!(?:issue\\s+(?:list|view|comment|edit)|pr\\s+(?:list|view|status|create|edit|comment)|label\\s+(?:list|create)|repo\\s+view)\\b)",
+          "reason": "GitHub CLI operations outside standard issue/PR factory workflows require review."
+        },
+        {
+          "pattern": "^git\\s+add\\s+(?:\\.|--all|-A|-u)(?:\\s|$)",
+          "reason": "Blind git staging (git add . / -A) requires review; prefer explicit file or directory paths."
+        },
+        {
+          "pattern": "^adb\\s+(?:-s\\s+\\S+\\s+)?install\\s+-r\\b",
+          "reason": "In-place Android APK upgrade ('adb install -r') preserves on-device app data (SharedPreferences/SQLite) and requires review before pushing to a connected device."
+        }
+      ],
+      "safeReadOnlyShellPatterns": [
+        "^(?:pwd|ls|which|command\\s+-v|true|false|echo|printf|test|\\[|basename|dirname|date|uname|wc|file|stat|head|tail)(?:\\s|$)"
+      ],
+      "allowPatterns": [
+        "^git\\s+(?:status|diff|log|branch(?!\\s+-[dD])|show|rev-parse|ls-files|worktree\\s+list)(?:\\s|$)",
+        "^git\\s+(?:checkout\\s+-b|switch\\s+-c|checkout|switch)\\s+(?:feat|fix|chore|docs|refactor|test|swarm)/[A-Za-z0-9._/-]+$",
+        "^git\\s+add\\s+(?!--all\\b|-A\\b|-u\\b|\\.(?:\\s|$))[^;&|`$><]+$",
+        "^git\\s+commit\\s+(?:-m\\s+.+|--message(?:=|\\s+).+)$",
+        "^git\\s+merge\\s+(?:--no-ff\\s+)?swarm/[A-Za-z0-9._/-]+$",
+        "^git\\s+branch\\s+-d\\s+swarm/[A-Za-z0-9._/-]+$",
+        "^git\\s+push\\s+(?:(?:-u|--set-upstream)\\s+)?origin\\s+(?:feat|fix)/issue-[0-9]+-[A-Za-z0-9._-]+$",
+        "^gh\\s+(?:issue\\s+(?:list|view|comment|edit)|pr\\s+(?:list|view|status|create|edit|comment)|label\\s+(?:list|create)|repo\\s+view)(?:\\s|$)",
+        "^(?:(?:python3|uv\\s+run)\\s+)?(?:\\./)?_agents/(?:scripts|skills/[A-Za-z0-9_-]+/scripts)/[A-Za-z0-9_.-]+\\.(?:py|sh)(?:\\s|$)",
+        "^dart\\s+(?:format|analyze|test|fix|--version)(?:\\s|$)",
+        "^flutter\\s+(?:analyze|test|doctor|devices|build|--version)(?:\\s|$)",
+        "^adb\\s+devices(?:\\s|$)",
+        "^npm\\s+(?:--prefix\\s+[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*\\s+)?(?:test|run\\s+(?:test|test:[A-Za-z0-9:_-]+|lint|lint:[A-Za-z0-9:_-]+|typecheck|format|format:check|check|build|seed))(?:\\s|$)",
+        "^npx\\s+--no-install\\s+(?:tsc|eslint|prettier|vitest|playwright)(?:\\s|$)",
+        "^(?:\\./)?node_modules/\\.bin/(?:tsc|eslint|prettier|vitest|playwright)(?:\\s|$)",
+        "^(?:uv\\s+run\\s+(?:(?:--frozen|--no-sync|--directory\\s+[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*)\\s+)*)?(?:ruff\\s+(?:check|format)|pytest|pyright|mypy|(?:agents-cli|adk)\\s+(?:eval|test|--version|--help))(?:\\s|$)",
+        "^(?:gofmt|go\\s+(?:-C\\s+[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*\\s+)?(?:test|vet|build|version|env)|golangci-lint\\s+run)(?:\\s|$)",
+        "^(?:firebase|npx\\s+(?:-y\\s+)?firebase-tools(?:@latest)?)\\s+(?:emulators:(?:exec|start|export)|--version)(?:\\s|$)"
+      ]
+    }
+  },
+  "commandProfiles": {
+    "all": ["*"],
+    "none": [],
+    "read_only_audit": [
+      "^git\\s+(?:status|diff|log|show|rev-parse|ls-files)(?:\\s|$)",
+      "^(?:python3\\s+)?(?:\\./)?_agents/skills/(?:verify-codebase|check-dev-env)/scripts/[A-Za-z0-9_.-]+\\.py(?:\\s|$)",
+      "^(?:firebase|npx\\s+(?:-y\\s+)?firebase-tools(?:@latest)?)\\s+emulators:exec(?:\\s|$)"
+    ],
+    "assets_and_helpers": [
+      "^git\\s+(?:status|diff|log|show|branch|checkout|switch|add|commit)(?:\\s|$)",
+      "^(?:(?:python3|uv\\s+run)\\s+)?(?:\\./)?_agents/skills/image-asset-generator/scripts/[A-Za-z0-9_.-]+\\.py(?:\\s|$)",
+      "^(?:python3\\s+)?(?:\\./)?_agents/skills/check-dev-env/scripts/[A-Za-z0-9_.-]+\\.py(?:\\s|$)"
+    ],
+    "dart_and_helpers": [
+      "^git\\s+(?:status|diff|log|show|branch|checkout|switch|add|commit)(?:\\s|$)",
+      "^dart\\s+(?:format|analyze|test|fix|pub)(?:\\s|$)",
+      "^(?:(?:python3|uv\\s+run)\\s+)?(?:\\./)?_agents/(?:scripts|skills/[A-Za-z0-9_-]+/scripts)/[A-Za-z0-9_.-]+\\.(?:py|sh)(?:\\s|$)"
+    ],
+    "flutter_dart": [
+      "^git\\s+(?:status|diff|log|show|branch|checkout|switch|add|commit)(?:\\s|$)",
+      "^(?:flutter|dart)\\b",
+      "^adb\\s+devices(?:\\s|$)",
+      "^(?:firebase|npx\\s+(?:-y\\s+)?firebase-tools(?:@latest)?)\\s+emulators:exec(?:\\s|$)",
+      "^(?:(?:python3|uv\\s+run)\\s+)?(?:\\./)?_agents/(?:scripts|skills/[A-Za-z0-9_-]+/scripts)/[A-Za-z0-9_.-]+\\.(?:py|sh)(?:\\s|$)"
+    ],
+    "react_web": [
+      "^git\\s+(?:status|diff|log|show|branch|checkout|switch|add|commit)(?:\\s|$)",
+      "^(?:npm|pnpm|yarn|npx|(?:\\./)?node_modules/\\.bin/)\\b",
+      "^firebase\\s+emulators:exec(?:\\s|$)",
+      "^(?:(?:python3|uv\\s+run)\\s+)?(?:\\./)?_agents/(?:scripts|skills/[A-Za-z0-9_-]+/scripts)/[A-Za-z0-9_.-]+\\.(?:py|sh)(?:\\s|$)"
+    ],
+    "backend_cloud_run": [
+      "^git\\s+(?:status|diff|log|show|branch|checkout|switch|add|commit)(?:\\s|$)",
+      "^(?:uv|ruff|pytest|pyright|mypy|python3|dart|go|gofmt|golangci-lint)\\b",
+      "^(?:firebase|npx\\s+(?:-y\\s+)?firebase-tools(?:@latest)?)\\s+emulators:exec(?:\\s|$)",
+      "^(?:(?:python3|uv\\s+run)\\s+)?(?:\\./)?_agents/(?:scripts|skills/[A-Za-z0-9_-]+/scripts)/[A-Za-z0-9_.-]+\\.(?:py|sh)(?:\\s|$)"
+    ],
+    "adk_python": [
+      "^git\\s+(?:status|diff|log|show|branch|checkout|switch|add|commit)(?:\\s|$)",
+      "^(?:agents-cli|adk|uv|ruff|pytest|pyright|mypy|python3)\\b",
+      "^(?:(?:python3|uv\\s+run)\\s+)?(?:\\./)?_agents/(?:scripts|skills/[A-Za-z0-9_-]+/scripts)/[A-Za-z0-9_.-]+\\.(?:py|sh)(?:\\s|$)"
+    ],
+    "firebase_rules": [
+      "^git\\s+(?:status|diff|log|show|branch|checkout|switch|add|commit)(?:\\s|$)",
+      "^firebase\\s+(?:emulators:(?:exec|start)|--version)(?:\\s|$)",
+      "^(?:npm|npx|(?:\\./)?node_modules/\\.bin/)\\b",
+      "^(?:(?:python3|uv\\s+run)\\s+)?(?:\\./)?_agents/(?:scripts|skills/[A-Za-z0-9_-]+/scripts)/[A-Za-z0-9_.-]+\\.(?:py|sh)(?:\\s|$)"
+    ],
+    "qa_verification": [
+      "^git\\s+(?:status|diff|log|show|rev-parse|ls-files)(?:\\s|$)",
+      "^(?:flutter|dart|npm|npx|(?:\\./)?node_modules/\\.bin/|uv|ruff|pytest|pyright|mypy|agents-cli|adk|go|gofmt|golangci-lint|firebase\\s+emulators:)\\b",
+      "^adb\\s+devices(?:\\s|$)",
+      "^(?:(?:python3|uv\\s+run)\\s+)?(?:\\./)?_agents/(?:scripts|skills/[A-Za-z0-9_-]+/scripts)/[A-Za-z0-9_.-]+\\.(?:py|sh)(?:\\s|$)"
+    ]
+  },
+  "subagentViolationMode": "deny",
+  "soloAgentViolationMode": "force_ask",
+  "agents": {
+    "tech-lead-orchestrator": {
+      "allowFileWrite": true,
+      "alwaysEnforceDeny": false,
+      "writablePathGlobs": ["**"],
+      "allowCommands": true,
+      "commandProfile": "all",
+      "gitCommitMode": "orchestrator",
+      "peerHint": "Delegate large stack implementations to specialist builders once contracts are locked."
+    },
+    "product-ux-designer": {
+      "allowFileWrite": true,
+      "alwaysEnforceDeny": false,
+      "writablePathGlobs": [
+        "docs/specs/**",
+        "docs/design-system.md",
+        "apps/*/assets/**",
+        "apps/*/public/**"
+      ],
+      "allowCommands": true,
+      "commandProfile": "assets_and_helpers",
+      "gitCommitMode": "swarm_branch_only",
+      "peerHint": "Delegate UI code to flutter-builder or react-builder and API/Firestore schemas to system-architect."
+    },
+    "system-architect": {
+      "allowFileWrite": true,
+      "alwaysEnforceDeny": false,
+      "writablePathGlobs": [
+        "docs/specs/**",
+        "packages/**",
+        "pubspec.yaml",
+        "firebase/firestore.indexes.json"
+      ],
+      "allowCommands": true,
+      "commandProfile": "dart_and_helpers",
+      "gitCommitMode": "swarm_branch_only",
+      "peerHint": "Delegate client/service implementation to stack builders and security rules to firebase-rules-specialist."
+    },
+    "flutter-builder": {
+      "allowFileWrite": true,
+      "alwaysEnforceDeny": false,
+      "writablePathGlobs": [
+        "apps/**",
+        "packages/**",
+        "pubspec.yaml",
+        "docs/specs/**",
+        "docs/design-system.md"
+      ],
+      "allowCommands": true,
+      "commandProfile": "flutter_dart",
+      "gitCommitMode": "swarm_branch_only",
+      "peerHint": "Coordinate backend changes with backend-builder and security rules with firebase-rules-specialist via send_message."
+    },
+    "react-builder": {
+      "allowFileWrite": true,
+      "alwaysEnforceDeny": false,
+      "writablePathGlobs": [
+        "apps/**",
+        "docs/specs/**",
+        "docs/design-system.md"
+      ],
+      "allowCommands": true,
+      "commandProfile": "react_web",
+      "gitCommitMode": "swarm_branch_only",
+      "peerHint": "Coordinate backend changes with backend-builder and security rules with firebase-rules-specialist via send_message."
+    },
+    "backend-builder": {
+      "allowFileWrite": true,
+      "alwaysEnforceDeny": false,
+      "writablePathGlobs": [
+        "services/**",
+        "packages/**",
+        "pubspec.yaml",
+        "docs/specs/**"
+      ],
+      "allowCommands": true,
+      "commandProfile": "backend_cloud_run",
+      "gitCommitMode": "swarm_branch_only",
+      "peerHint": "Coordinate client changes with flutter-builder/react-builder and security rules with firebase-rules-specialist via send_message."
+    },
+    "adk-agent-builder": {
+      "allowFileWrite": true,
+      "alwaysEnforceDeny": false,
+      "writablePathGlobs": [
+        "agents/**",
+        "docs/specs/**"
+      ],
+      "allowCommands": true,
+      "commandProfile": "adk_python",
+      "gitCommitMode": "swarm_branch_only",
+      "peerHint": "Coordinate client/service changes with flutter-builder, react-builder, or backend-builder via send_message."
+    },
+    "firebase-rules-specialist": {
+      "allowFileWrite": true,
+      "alwaysEnforceDeny": false,
+      "writablePathGlobs": [
+        "firebase/**",
+        "firebase.json",
+        ".firebaserc",
+        "docs/specs/**"
+      ],
+      "allowCommands": true,
+      "commandProfile": "firebase_rules",
+      "gitCommitMode": "swarm_branch_only",
+      "peerHint": "Never edit apps/* or services/* directly; coordinate schema/client alignment via send_message."
+    },
+    "qa-test-engineer": {
+      "allowFileWrite": true,
+      "alwaysEnforceDeny": false,
+      "writablePathGlobs": [
+        "apps/*/test/**",
+        "apps/*/integration_test/**",
+        "apps/*/e2e/**",
+        "apps/*/tests/**",
+        "apps/*/src/**/*.test.*",
+        "apps/*/src/**/*.spec.*",
+        "packages/*/test/**",
+        "services/*/test/**",
+        "services/*/tests/**",
+        "services/**/*_test.go",
+        "agents/*/tests/**",
+        "agents/*/eval/**",
+        "firebase/tests/**",
+        ".swarm/**"
+      ],
+      "allowCommands": true,
+      "commandProfile": "qa_verification",
+      "gitCommitMode": "never",
+      "peerHint": "Report production code defects via [REVIEW_FINDINGS] to the owning builder rather than editing production source files."
+    },
+    "security-auditor": {
+      "allowFileWrite": false,
+      "alwaysEnforceDeny": true,
+      "writablePathGlobs": [],
+      "allowCommands": true,
+      "commandProfile": "read_only_audit",
+      "gitCommitMode": "never",
+      "peerHint": "Security Auditor is strictly read-only on repository files; report vulnerabilities via [REVIEW_FINDINGS]."
+    },
+    "a11y-ux-reviewer": {
+      "allowFileWrite": false,
+      "alwaysEnforceDeny": true,
+      "writablePathGlobs": [],
+      "allowCommands": false,
+      "commandProfile": "none",
+      "gitCommitMode": "never",
+      "peerHint": "Accessibility & UX Reviewer is strictly read-only (commandExecutionPolicy: off); report issues via [REVIEW_FINDINGS]."
+    },
+    "code-reviewer": {
+      "allowFileWrite": false,
+      "alwaysEnforceDeny": true,
+      "writablePathGlobs": [],
+      "allowCommands": false,
+      "commandProfile": "none",
+      "gitCommitMode": "never",
+      "peerHint": "Code Reviewer is strictly read-only (commandExecutionPolicy: off); report issues via [REVIEW_FINDINGS]."
+    },
+    "fast-scout": {
+      "allowFileWrite": false,
+      "alwaysEnforceDeny": true,
+      "writablePathGlobs": [],
+      "allowCommands": false,
+      "commandProfile": "none",
+      "gitCommitMode": "never",
+      "peerHint": "Fast Scout is strictly read-only (commandExecutionPolicy: off); return file-linked digests only."
+    }
+  }
+}
