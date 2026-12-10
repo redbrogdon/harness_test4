@@ -1,7 +1,7 @@
 # System & API Contract: `Todo App (Local-Only Flutter Client)`
 
 - **Feature Slug:** `issue-1-create-new-flutter-application`
-- **Status:** `Draft`
+- **Status:** `Locked (Gate 2)`
 - **Impacted Components:** `apps/todo_app/` *(new Flutter multi-platform client; Gate 1 workspace initialization of `AGENTS.md`, `README.md`, `docs/PROGRESS.md`, `_agents/plugins.json`, and removal of harness-only `TEMPLATE_PLAN.md` + `_agents/scripts/harness_sandbox.py`)*. `packages/`, `services/`, `agents/`, and `firebase/` are `N/A`.
 - **Companion UX Spec:** [`ux.md`](./ux.md)
 - **Companion Schema:** `N/A` *(strictly local-only Flutter client; zero-codegen immutable Dart 3.14+ domain models live directly in `apps/todo_app/lib/domain/models/`)*.

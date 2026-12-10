@@ -1,7 +1,7 @@
 # UX Specification: `Todo App (Local-Only Flutter Client)`
 
 - **Feature Slug:** `issue-1-create-new-flutter-application`
-- **Status:** `Draft`
+- **Status:** `Approved (Gate 2)`
 - **Target Clients:** `apps/todo_app/` (`Flutter` — Android, iOS, macOS, Web; standalone `package:material_ui/material_ui.dart` + `go_router`)
 - **Companion Contract:** [`contract.md`](./contract.md)
 
