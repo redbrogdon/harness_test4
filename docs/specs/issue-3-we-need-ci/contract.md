@@ -2,7 +2,7 @@
 
 - **Feature Slug:** `issue-3-we-need-ci`
 - **Target Branch:** `feat/issue-3-we-need-ci`
-- **Status:** `Draft (Awaiting Gate 2 Approval)`
+- **Status:** `Locked (Gate 2)`
 - **Impacted Components:** `.github/workflows/ci.yml`, `AGENTS.md`, `docs/PROGRESS.md` *(zero runtime changes under `apps/todo_app/`; `packages/`, `services/`, `agents/`, and `firebase/` remain `N/A`)*
 - **Companion UX Spec:** `N/A — CI/CD Infrastructure Only`
 - **Companion Schema:** `N/A — CI/CD Infrastructure Only`
