@@ -1,44 +1,80 @@
-# Workspace Agent Contract (`AGENTS.md`)
+# Workspace Agent Contract (`AGENTS.md`) — Todo
 
-## Current Status: Uninitialized Agentic Workspace Harness (`harness`)
-
-This workspace is a fresh clone of the **Agentic Workspace Harness (`harness`)**. By design, it starts with **zero application code**—only agent profiles, swarm workflows, stack scaffolding skills, craftsmanship rules, portable permissions, safety hooks, and toggleable MCP configurations under `_agents/`.
-
----
-
-## First-Run Instructions for Agents
-
-1. **When the user pitches an app idea or asks to initialize the project:**
-   - Immediately read and execute `_agents/skills/kickoff-new-project/SKILL.md`.
-   - Follow a **phased, just-in-time** approach: interview the user briefly, scaffold *only* the components needed right now into monorepo-ready subdirectories (`apps/<name>/`, `services/<name>/`, `agents/<name>/`, `packages/<name>/`, `firebase/`), enable only the relevant MCP plugins in `_agents/plugins.json`, initialize `docs/PROGRESS.md`, rewrite this `AGENTS.md` file with the active project's architecture and commands, and delete `TEMPLATE_PLAN.md` + `_agents/scripts/harness_sandbox.py` once confirmed.
-
-2. **When modifying or extending the base `harness` repository itself:**
-   - Consult `TEMPLATE_PLAN.md` before changing customization layouts, rules, skills, permissions, or agent personas.
-   - Use the gitignored `scratch/` sandbox runner (`python3 _agents/scripts/harness_sandbox.py init <name>` for interactive prompt/skill dogfooding, `smoke` for automated Dart/Flutter Pub Workspace + opt-in `--firebase`/`--react`/`--python`/`--go`/`--all` strict verification, `retro <name>`, and `clean`) to test harness changes without polluting the root repo.
-   - When harvesting feedback or `_agents/` improvements from a real project clone (or `scratch/<name>/`) back into `harness`, read and execute `_agents/skills/template-retro/SKILL.md`.
+## 1. Project Overview
+**Todo** is a calm, fast, strictly local-only multi-platform Flutter application (`apps/todo_app/`) for tracking a personal list of TODOs across Android, iOS, macOS, and Web. All data persists privately on-device via `SharedPreferencesAsync` behind a `LocalStorageService` + `TodoRepository` interface (zero backend, zero Firebase, zero `dart:io`).
 
 ---
 
-## Core Workspace Topology Conventions
+## 2. Active Workspace Architecture & Components
 
-Even for single-component prototypes, always scaffold into dedicated subdirectories so future clients, backends, or AI agents can be added with zero file-moving refactors:
+All components live in dedicated subdirectories so new clients, services, shared packages, or AI agents can be added without moving existing files:
 
-- `apps/<app-name>/` — Client applications (Flutter multi-platform or React via Vite SPA / Next.js).
-- `packages/<pkg-name>/` — Shared libraries (e.g., pure-Dart `shared_models` shared by Flutter + Dart Cloud Run).
-- `services/<service-name>/` — Cloud Run services (Python/FastAPI, Dart/`shelf`/`dart_frog`, or Go/`chi`).
-- `agents/<agent-name>/` — Google ADK agents built and deployed via `agents-cli` (Vertex AI Agent Engine or Cloud Run).
-- `firebase/` — Firestore/Storage security rules, indexes, and Local Emulator Suite configuration.
-- `docs/specs/<feature>/` — Committed UX specs (`ux.md`), data/API contracts (`contract.md`, `openapi.yaml`), and ADRs.
-- `docs/PROGRESS.md` — Committed milestone and feature ledger across sessions.
-- `.swarm/` — Gitignored active swarm run boards, directory locks, and handoff state.
-- `scratch/` — Gitignored local sandboxes (`harness` repo only) managed via `_agents/scripts/harness_sandbox.py`.
+- `apps/todo_app/` — Multi-platform Flutter 3.50+ / Dart 3.14+ client (Android, iOS, macOS, Web) using layered MVVM (`ChangeNotifier`, disposal-safe `Command0`/`Command1`, sealed `Result<T>`), `go_router`, standalone `package:material_ui/material_ui.dart`, `shared_preferences`, and `package:checks`.
+- `docs/specs/` — Committed UX specs (`ux.md`), local persistence/system contracts (`contract.md`), and visual theme previews.
+- `docs/PROGRESS.md` — Committed milestone and issue progress ledger.
+
+### Enabled MCP Plugins (`_agents/plugins.json`)
+- `dart-mcp` (enabled)
+- `firebase-mcp` (dormant)
+- `cloud-run-mcp` (dormant)
 
 ---
 
-## Available Orchestration & Swarm Modes
+## 3. Local Development & Verification Commands
 
-- **Plan & Spec (`swarm-plan-spec`):** Runs discovery, UX design, and system/contract architecture in `docs/specs/<feature>/`, then **halts at Gate 2 for human review**.
-- **Build Loop (`swarm-build-loop`):** Dispatches parallel stack builders against a locked contract and iterates autonomously with QA, Security, A11y, and Code Review until green, then **halts at Gate 3 before merging to `main`**.
-- **Audit Swarm (`swarm-audit`):** Runs parallel read-only Security, Accessibility, Code Craftsmanship, and QA reviews.
-- **GitHub Issue Factory (`github-issue-factory`):** Polls trust-gated GitHub issues & open PR feedback via `issue_queue.py` (with optional GitHub App bot auth), runs Two-Step Gate 2 spec review or fast-path polish in isolated worktrees, updates threads, and opens strict-verified PRs.
-- **Workspace Precedence:** Inside `harness` workspaces, prefer this repo's 13 swarm personas (e.g., `firebase-rules-specialist`, `a11y-ux-reviewer`) over overlapping machine-global plugin subagents (`firestore-rules-author`, `flutter_a11y_agent`) so permission boundaries and `.swarm/` handoffs stay unified.
+### Running Locally (Local-Only, Zero Emulators)
+```bash
+cd apps/todo_app
+flutter run --dart-define-from-file=config/dev.json
+```
+
+### Static Analysis, Formatting & Tests (`verify-codebase`)
+```bash
+# Fast local iteration:
+python3 _agents/skills/verify-codebase/scripts/verify_workspace.py --mode local
+
+# Pre-merge / strict zero-warning gate:
+python3 _agents/skills/verify-codebase/scripts/verify_workspace.py --mode strict
+
+# Direct Flutter checks:
+dart format apps/todo_app
+flutter analyze --fatal-warnings apps/todo_app
+flutter test apps/todo_app
+(cd apps/todo_app && flutter build web --no-pub)
+```
+
+---
+
+## 4. Orchestration, Design System & Swarm Workflows
+
+- **Design System Workbench (`_agents/skills/design-system-workbench/SKILL.md`):** Explores 10 switchable themes and reusable UI primitives in a zero-dependency `/dev/design-system` route, locking the winning tokens and catalog into `docs/design-system.md`.
+- **Plan & Spec (`_agents/skills/swarm-plan-spec/SKILL.md`):** Runs discovery, UX design (`docs/specs/<feature>/ux.md`), and API/schema contract definition (`docs/specs/<feature>/contract.md`), then **halts at Gate 2 for human approval**.
+- **Build Loop (`_agents/skills/swarm-build-loop/SKILL.md`):** Dispatches parallel stack builders against a locked contract and iterates with QA, Security, Accessibility, and Code Review until zero `BLOCKER`/`MAJOR` findings remain, then **halts at Gate 3 before merging to `main`**.
+- **Audit Swarm (`_agents/skills/swarm-audit/SKILL.md`):** Runs parallel read-only Security, Accessibility, Code Craftsmanship, and QA reviews across the repository or branch diff.
+
+---
+
+## 5. Human Review Gates & Progress Tracking
+
+1. **Gate 1 (Topology):** Confirm stack additions or cloud project layout (`single` vs. `dev`+`prod`) before scaffolding or provisioning.
+2. **Gate 2 (Contract):** Obtain user sign-off on `docs/specs/<feature>/` before launching parallel feature builders (and on any breaking `[CONTRACT_AMENDMENT]`).
+3. **Gate 3 (Pre-Merge):** Present verification verdicts and diff summary on `feat/<slug>` before merging into `main`.
+4. **Gate 4 & Role Permissions:** Enforced via `_agents/hooks.json` + `_agents/permissions.json`—auto-allows safe inner-loop checks/emulators, blocks `.env`/key file access, enforces per-agent path/command scopes, and requires explicit UI confirmation for `git push`, `gh pr merge`, cloud deploys, IAM/secret changes, or destructive commands.
+
+Always keep `docs/PROGRESS.md` updated as specs lock and milestones merge.
+
+---
+
+## 6. Expanding the Stack Later (Just-in-Time Additions)
+
+Dormant stack skills and scoped rules remain available under `_agents/`:
+- **Add a Flutter client:** Read `_agents/skills/add-client-flutter/SKILL.md` (`apps/<name>/`).
+- **Add a React SPA or Next.js client:** Read `_agents/skills/add-client-react/SKILL.md` (`apps/<name>/`).
+- **Add Firebase Auth / Firestore / Storage / Hosting:** Read `_agents/skills/add-backend-firebase/SKILL.md` (`firebase/`).
+- **Add a Cloud Run backend (Python, Dart, or Go):** Read `_agents/skills/add-backend-cloud-run/SKILL.md` (`services/<name>/`).
+- **Add a Google ADK AI agent:** Read `_agents/skills/add-backend-adk-agent/SKILL.md` (`agents/<name>/`).
+- **Provision live GCP / Firebase projects:** Read `_agents/skills/connect-cloud-env/SKILL.md`.
+- **Add GitHub Actions CI/CD (Workload Identity Federation, if hosted on GitHub):** Read `_agents/skills/add-cicd-github-actions/SKILL.md`.
+- **Toggle MCP servers:** Run `python3 _agents/skills/kickoff-new-project/scripts/configure_plugins.py --enable <plugin>`.
+- **Adjust project-wide or per-agent permissions:** Edit `_agents/permissions.json`.
+- **Log feedback to improve `harness`:** Read `_agents/skills/template-retro/SKILL.md` (`docs/TEMPLATE_FEEDBACK.md`).
