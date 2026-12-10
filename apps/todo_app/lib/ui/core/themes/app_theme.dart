@@ -19,6 +19,7 @@ ThemeData buildThemeData({
     colorScheme: scheme,
     fontFamily: preset.fontFamily,
     platform: platform,
+    materialTapTargetSize: MaterialTapTargetSize.padded,
   );
 
   final TextTheme textTheme = _buildTextTheme(
@@ -39,6 +40,7 @@ ThemeData buildThemeData({
 
   return base.copyWith(
     scaffoldBackgroundColor: scheme.surface,
+    focusColor: scheme.primary.withValues(alpha: 0.24),
     textTheme: textTheme,
     extensions: <ThemeExtension<dynamic>>[tokens],
     appBarTheme: AppBarTheme(
@@ -136,12 +138,13 @@ ThemeData buildThemeData({
       secondaryLabelStyle: textTheme.labelLarge?.copyWith(
         color: scheme.onPrimaryContainer,
       ),
-      side: BorderSide(
-        color: tokens.borderWidth > 0
-            ? scheme.outlineVariant
-            : Colors.transparent,
-        width: tokens.borderWidth > 0 ? tokens.borderWidth : 0,
-      ),
+      side: WidgetStateBorderSide.resolveWith((Set<WidgetState> states) {
+        final bool isSelected = states.contains(WidgetState.selected);
+        return BorderSide(
+          color: isSelected ? scheme.primary : scheme.outline,
+          width: isSelected ? inputBorderWidth + 0.5 : inputBorderWidth,
+        );
+      }),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(tokens.radiusPill),
       ),
@@ -229,8 +232,8 @@ TextTheme _buildTextTheme({
   );
 }
 
-/// Default application themes built from the initial candidate preset
-/// (`01-warm-sage-paper`) until a winning preset is locked in Stage 4.
+/// Default application themes built from the locked `01-warm-sage-paper`
+/// (`Warm Sage Paper`) preset documented in `docs/design-system.md`.
 abstract final class AppTheme {
   /// Currently active default [DesignThemePreset].
   static DesignThemePreset get defaultPreset => kThemePresets.first;

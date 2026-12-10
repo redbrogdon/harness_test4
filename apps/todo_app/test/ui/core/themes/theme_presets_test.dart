@@ -69,40 +69,60 @@ void main() {
           final ColorScheme s = preset.schemeFor(brightness);
           final String ctx = '${preset.id} (${brightness.name})';
 
-          _checkContrast('$ctx onSurface/surface', s.onSurface, s.surface, 4.5);
           _checkContrast(
-            '$ctx onSurfaceVariant/surface',
-            s.onSurfaceVariant,
-            s.surface,
-            4.5,
+            label: '$ctx onSurface/surface',
+            foreground: s.onSurface,
+            background: s.surface,
+            minimumRatio: 4.5,
           );
           _checkContrast(
-            '$ctx onSurface/surfaceContainerLowest',
-            s.onSurface,
-            s.surfaceContainerLowest,
-            4.5,
-          );
-          _checkContrast('$ctx onPrimary/primary', s.onPrimary, s.primary, 4.5);
-          _checkContrast(
-            '$ctx onPrimaryContainer/primaryContainer',
-            s.onPrimaryContainer,
-            s.primaryContainer,
-            4.5,
+            label: '$ctx onSurfaceVariant/surface',
+            foreground: s.onSurfaceVariant,
+            background: s.surface,
+            minimumRatio: 4.5,
           );
           _checkContrast(
-            '$ctx onSecondary/secondary',
-            s.onSecondary,
-            s.secondary,
-            4.5,
+            label: '$ctx onSurface/surfaceContainerLowest',
+            foreground: s.onSurface,
+            background: s.surfaceContainerLowest,
+            minimumRatio: 4.5,
           );
-          _checkContrast('$ctx onError/error', s.onError, s.error, 4.5);
           _checkContrast(
-            '$ctx onErrorContainer/errorContainer',
-            s.onErrorContainer,
-            s.errorContainer,
-            4.5,
+            label: '$ctx onPrimary/primary',
+            foreground: s.onPrimary,
+            background: s.primary,
+            minimumRatio: 4.5,
           );
-          _checkContrast('$ctx outline/surface', s.outline, s.surface, 3.0);
+          _checkContrast(
+            label: '$ctx onPrimaryContainer/primaryContainer',
+            foreground: s.onPrimaryContainer,
+            background: s.primaryContainer,
+            minimumRatio: 4.5,
+          );
+          _checkContrast(
+            label: '$ctx onSecondary/secondary',
+            foreground: s.onSecondary,
+            background: s.secondary,
+            minimumRatio: 4.5,
+          );
+          _checkContrast(
+            label: '$ctx onError/error',
+            foreground: s.onError,
+            background: s.error,
+            minimumRatio: 4.5,
+          );
+          _checkContrast(
+            label: '$ctx onErrorContainer/errorContainer',
+            foreground: s.onErrorContainer,
+            background: s.errorContainer,
+            minimumRatio: 4.5,
+          );
+          _checkContrast(
+            label: '$ctx outline/surface',
+            foreground: s.outline,
+            background: s.surface,
+            minimumRatio: 3.0,
+          );
         }
       }
     });
@@ -122,6 +142,21 @@ void main() {
         check(darkTheme.extension<AppDesignTokens>()).equals(preset.tokens);
         check(lightTheme.colorScheme.brightness).equals(Brightness.light);
         check(darkTheme.colorScheme.brightness).equals(Brightness.dark);
+        check(lightTheme.materialTapTargetSize)
+            .equals(MaterialTapTargetSize.padded);
+        check(darkTheme.materialTapTargetSize)
+            .equals(MaterialTapTargetSize.padded);
+
+        final WidgetStateBorderSide lightChipSide =
+            lightTheme.chipTheme.side! as WidgetStateBorderSide;
+        final BorderSide? unselectedLight = lightChipSide.resolve(
+          <WidgetState>{},
+        );
+        final BorderSide? selectedLight = lightChipSide.resolve(<WidgetState>{
+          WidgetState.selected,
+        });
+        check(unselectedLight?.color).equals(lightTheme.colorScheme.outline);
+        check(selectedLight?.color).equals(lightTheme.colorScheme.primary);
       }
     });
 
@@ -136,12 +171,12 @@ void main() {
   });
 }
 
-void _checkContrast(
-  String label,
-  Color foreground,
-  Color background,
-  double minimumRatio,
-) {
+void _checkContrast({
+  required String label,
+  required Color foreground,
+  required Color background,
+  required double minimumRatio,
+}) {
   final double ratio = contrastRatio(foreground, background);
   check(
     because:

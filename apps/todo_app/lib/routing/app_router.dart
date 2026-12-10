@@ -2,34 +2,170 @@ import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../config/app_env.dart';
-import '../ui/core/themes/design_tokens.dart';
-import '../ui/core/ui/app_button.dart';
-import '../ui/core/ui/app_card.dart';
-import '../ui/core/ui/app_status_badge.dart';
-import '../ui/core/ui/launcher_icon_preview.dart';
+import '../domain/models/todo_error.dart';
+import '../domain/models/todo_filter.dart';
+import '../domain/models/todo_item.dart';
+import '../domain/models/todo_validator.dart';
 import '../ui/core/workbench/design_system_workbench_screen.dart';
+import '../ui/todos/view_models/todo_list_view_model.dart';
+import '../ui/todos/widgets/not_found_screen.dart';
+import '../ui/todos/widgets/todo_detail_screen.dart';
+import '../ui/todos/widgets/todo_dialogs.dart';
+import '../ui/todos/widgets/todo_list_screen.dart';
+import '../utils/result.dart';
 import 'routes.dart';
 
-/// Creates the declarative [GoRouter] for [TodoApp], mounting the interactive
-/// `/dev/design-system` workbench strictly behind [kDebugMode].
-GoRouter createAppRouter({String initialLocation = Routes.home}) {
+/// Creates the declarative [GoRouter] for the Todo application, wiring semantic
+/// navigation callbacks into screens and gating `/dev/design-system` behind
+/// [kDebugMode].
+GoRouter createAppRouter({
+  required TodoListViewModel viewModel,
+  String initialLocation = Routes.todos,
+}) {
   return GoRouter(
     initialLocation: initialLocation,
+    errorBuilder: (BuildContext context, GoRouterState state) {
+      return NotFoundScreen(onBackToTasks: () => context.go(Routes.todos));
+    },
     routes: <RouteBase>[
       GoRoute(
-        path: Routes.home,
+        path: Routes.todos,
         builder: (BuildContext context, GoRouterState state) {
-          return _MilestoneLandingScreen(
-            onOpenWorkbench: kDebugMode
-                ? () => context.push(Routes.designSystem)
-                : null,
+          final TodoFilter activeFilter = TodoFilter.fromQuery(
+            state.uri.queryParameters['filter'],
+          );
+          return _RouteFilterSync(
+            viewModel: viewModel,
+            routeFilter: activeFilter,
+            child: TodoListScreen(
+              viewModel: viewModel,
+              onSelectTodo: (String id) {
+                context.go(Routes.todoDetail(id, filter: viewModel.filter));
+              },
+              onFilterChanged: (TodoFilter nextFilter) {
+                context.go(Routes.todosWithFilter(nextFilter));
+              },
+              onClearSelection: () {
+                context.go(Routes.todosWithFilter(viewModel.filter));
+              },
+              onOpenWorkbench: kDebugMode
+                  ? () => context.push(Routes.designSystemWorkbench)
+                  : null,
+            ),
+          );
+        },
+      ),
+      GoRoute(
+        path: Routes.todoDetailPattern,
+        builder: (BuildContext context, GoRouterState state) {
+          final String todoId = state.pathParameters['todoId'] ?? '';
+          if (!TodoValidator.isValidId(todoId)) {
+            return NotFoundScreen(
+              onBackToTasks: () => context.go(Routes.todos),
+            );
+          }
+
+          final TodoFilter activeFilter = TodoFilter.fromQuery(
+            state.uri.queryParameters['filter'],
+          );
+          final bool isExpanded = MediaQuery.sizeOf(context).width >= 840;
+
+          if (isExpanded) {
+            return _RouteFilterSync(
+              viewModel: viewModel,
+              routeFilter: activeFilter,
+              child: TodoListScreen(
+                viewModel: viewModel,
+                selectedTodoId: todoId,
+                onSelectTodo: (String id) {
+                  context.go(Routes.todoDetail(id, filter: viewModel.filter));
+                },
+                onFilterChanged: (TodoFilter nextFilter) {
+                  context.go(Routes.todoDetail(todoId, filter: nextFilter));
+                },
+                onClearSelection: () {
+                  context.go(Routes.todosWithFilter(viewModel.filter));
+                },
+                onOpenWorkbench: kDebugMode
+                    ? () => context.push(Routes.designSystemWorkbench)
+                    : null,
+              ),
+            );
+          }
+
+          return _RouteFilterSync(
+            viewModel: viewModel,
+            routeFilter: activeFilter,
+            child: TodoDetailScreen(
+              key: ValueKey<String>(todoId),
+              todoId: todoId,
+              viewModel: viewModel,
+              onBackToList: () {
+                context.go(Routes.todosWithFilter(activeFilter));
+              },
+              onTodoDeleted: (TodoItem removed) {
+                final ScaffoldMessengerState? messenger =
+                    ScaffoldMessenger.maybeOf(context);
+                if (messenger != null) {
+                  messenger
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      SnackBar(
+                        content: const Text('Task deleted'),
+                        action: SnackBarAction(
+                          label: 'Undo',
+                          onPressed: () async {
+                            await viewModel.restoreTodos.execute(<TodoItem>[
+                              removed,
+                            ]);
+                            final Result<List<TodoItem>>? restoreResult =
+                                viewModel.restoreTodos.result;
+                            switch (restoreResult) {
+                              case Ok<List<TodoItem>>():
+                                if (messenger.mounted) {
+                                  announceForAccessibility(
+                                    messenger.context,
+                                    'Tasks restored',
+                                  );
+                                }
+                              case Error<List<TodoItem>>():
+                                final TodoException exception =
+                                    TodoListViewModel.extractException(
+                                      restoreResult,
+                                    );
+                                if (messenger.mounted) {
+                                  messenger
+                                    ..hideCurrentSnackBar()
+                                    ..showSnackBar(
+                                      SnackBar(
+                                        content: Text(exception.userMessage),
+                                      ),
+                                    );
+                                  announceForAccessibility(
+                                    messenger.context,
+                                    exception.userMessage,
+                                  );
+                                }
+                              case null:
+                                break;
+                            }
+                          },
+                        ),
+                      ),
+                    );
+                }
+                announceForAccessibility(
+                  context,
+                  "Task '${removed.title}' deleted",
+                );
+              },
+            ),
           );
         },
       ),
       if (kDebugMode)
         GoRoute(
-          path: Routes.designSystem,
+          path: Routes.designSystemWorkbench,
           builder: (BuildContext context, GoRouterState state) {
             return const DesignSystemWorkbenchScreen();
           },
@@ -38,77 +174,37 @@ GoRouter createAppRouter({String initialLocation = Routes.home}) {
   );
 }
 
-final class const _MilestoneLandingScreen({
-  required final VoidCallback? onOpenWorkbench,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final TextTheme textTheme = Theme.of(context).textTheme;
-    final AppDesignTokens tokens = AppDesignTokens.of(context);
+final class _RouteFilterSync extends StatefulWidget {
+  const _RouteFilterSync({
+    required this.viewModel,
+    required this.routeFilter,
+    required this.child,
+  });
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(AppEnv.displayName),
-        actions: <Widget>[
-          if (onOpenWorkbench != null)
-            IconButton(
-              tooltip: 'Open Design System Workbench',
-              onPressed: onOpenWorkbench,
-              icon: const Icon(Icons.palette_outlined),
-            ),
-        ],
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(tokens.spaceMd),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: AppCard(
-                padding: EdgeInsets.all(tokens.spaceLg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    const AppStatusBadge(
-                      label: 'Milestone 0 • Design System',
-                      tone: AppStatusTone.primary,
-                      icon: Icons.auto_awesome_outlined,
-                    ),
-                    SizedBox(height: tokens.spaceMd),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        'Design System Ready for Review',
-                        style: textTheme.headlineSmall,
-                      ),
-                    ),
-                    SizedBox(height: tokens.spaceSm),
-                    Text(
-                      'Explore 10 multi-axis Light & Dark themes and the '
-                      'reusable Todo component catalog in the workbench. '
-                      'V1 Todo task screens will build directly on the locked '
-                      'theme.',
-                      style: textTheme.bodyMedium,
-                    ),
-                    SizedBox(height: tokens.spaceMd),
-                    const LauncherIconConceptPair(iconSize: 52),
-                    if (onOpenWorkbench != null) ...<Widget>[
-                      SizedBox(height: tokens.spaceLg),
-                      AppButton(
-                        label: 'Open Design System Workbench',
-                        icon: Icons.palette_outlined,
-                        expand: true,
-                        onPressed: onOpenWorkbench,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+  final TodoListViewModel viewModel;
+  final TodoFilter routeFilter;
+  final Widget child;
+
+  @override
+  State<_RouteFilterSync> createState() => _RouteFilterSyncState();
+}
+
+class _RouteFilterSyncState extends State<_RouteFilterSync> {
+  @override
+  void initState() {
+    super.initState();
+    widget.viewModel.syncFilterFromRoute(widget.routeFilter);
   }
+
+  @override
+  void didUpdateWidget(_RouteFilterSync oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.routeFilter != widget.routeFilter ||
+        oldWidget.viewModel != widget.viewModel) {
+      widget.viewModel.syncFilterFromRoute(widget.routeFilter);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

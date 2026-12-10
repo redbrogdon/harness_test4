@@ -17,7 +17,7 @@ This repository is currently in uninitialized starter-template mode (`AGENTS.md`
 3. **Single-Package Dart Layout:** Because only one Dart/Flutter package (`apps/todo_app/`) is in scope, no root Dart Pub Workspace `pubspec.yaml` is required yet. If `packages/shared_models/` or a Dart Cloud Run service is introduced later, link packages via a root `workspace:` `pubspec.yaml` with zero path refactors.
 
 ### 1.2 Compute & Persistence Split
-- **Local-Only On-Device Persistence (`apps/todo_app/`):** Issue #1 explicitly requests a simple local-only Flutter TODO tracker with no backend. All persistence runs on-device using `shared_preferences` (`SharedPreferencesAsync`) wrapped behind an abstract `LocalStorageService` interface and a `TodoRepository` single source of truth.
+- **Local-Only On-Device Persistence (`apps/todo_app/`):** Issue #1 explicitly requests a simple local-only Flutter Todo tracker with no backend. All persistence runs on-device using `shared_preferences` (`SharedPreferencesAsync`) wrapped behind an abstract `LocalStorageService` interface and a `TodoRepository` single source of truth.
   - **Client Architecture:** Official Flutter layered **MVVM + Command** (`ChangeNotifier` / `ValueNotifier`, disposal-safe `Command0` / `Command1`, sealed `Result<T>` (`Ok<T> | Error<T>`), explicit constructor DI + `AppDependencies extends InheritedWidget`, `go_router`, standalone `package:material_ui/material_ui.dart`, zero `dart:io` imports, zero codegen packages such as `build_runner`/`freezed`/`json_serializable`, and zero third-party state-management frameworks).
   - **Future Migration Path:** Because ViewModels depend exclusively on `TodoRepository` (returning `Result<T>`) and `TodoRepository` depends on `LocalStorageService`, migrating to local SQLite (`drift`/`sqflite`) or adding optional Cloud Firestore sync later requires only swapping or decorating the data layer with zero ViewModel or UI rewrites.
 - **Firebase Client Essentials (`firebase/`):** `N/A — Strictly Local-Only Architecture`. No Firebase Auth, App Check, Cloud Firestore, Cloud Storage, Hosting, Crashlytics, or Firebase AI Logic is provisioned or referenced.
@@ -220,4 +220,4 @@ abstract interface class TodoRepository {
 
 | Date | Author Agent | Summary of Change | Breaking? (Gate 2 Re-Approval) |
 | :--- | :--- | :--- | :--- |
-| `2026-12-10` | `system-architect` | Initial Gate 1 + Gate 2 local-only Flutter TODO contract draft | N/A |
+| `2026-12-10` | `system-architect` | Initial Gate 1 + Gate 2 local-only Flutter Todo contract draft | N/A |
