@@ -2,7 +2,9 @@
   "entries": [
     {
       "path": "_agents/mcp_plugins",
-      "include_only": ["^$"]
+      "include_only": [
+        "dart-mcp"
+      ]
     }
   ]
 }
