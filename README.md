@@ -1,5 +1,7 @@
 # Todo
 
+[![Flutter CI](https://github.com/redbrogdon/harness_test4/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/redbrogdon/harness_test4/actions/workflows/ci.yml)
+
 A calm, fast, strictly local-only multi-platform Flutter application for tracking a personal list of TODOs across Android, iOS, macOS, and Web.
 
 ## Workspace Layout
