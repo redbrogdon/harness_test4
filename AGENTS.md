@@ -10,6 +10,7 @@
 All components live in dedicated subdirectories so new clients, services, shared packages, or AI agents can be added without moving existing files:
 
 - `apps/todo_app/` — Multi-platform Flutter 3.50+ / Dart 3.14+ client (Android, iOS, macOS, Web) using layered MVVM (`ChangeNotifier`, disposal-safe `Command0`/`Command1`, sealed `Result<T>`), `go_router`, standalone `package:material_ui/material_ui.dart`, `shared_preferences`, and `package:checks`.
+- `.github/workflows/ci.yml` — GitHub Actions **Flutter CI** workflow running `flutter pub get`, `dart format`, `flutter analyze --fatal-warnings`, `flutter test`, and `flutter build web --no-pub` in `apps/todo_app/` on pull requests targeting `main`, pushes to `main`, and `workflow_dispatch` (strict `contents: read`, zero secrets).
 - `docs/specs/` — Committed UX specs (`ux.md`), local persistence/system contracts (`contract.md`), and visual theme previews.
 - `docs/PROGRESS.md` — Committed milestone and issue progress ledger.
 
